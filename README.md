@@ -32,3 +32,15 @@ python auditar_municipal.py cadastro-2014.csv populacao-sp-2014.json
 ```
 
 [Relatório do piloto](auditoria-sp-municipal-2014.json). Os CSVs de origem ficam fora do pacote. A saída inclui apenas agregados e hashes.
+
+## Data mart reutilizável
+
+```sh
+python warehouse.py --banco indicadores.db piloto cadastro-2014.csv populacao-sp-2014.json
+python warehouse.py --banco indicadores.db exportar sp-capital-2014 resumo-historico.csv
+python warehouse.py --banco indicadores.db importar exemplo-cnes.csv populacao.json --competencia 2024-08 --uf 35
+```
+
+O SQLite guarda versões, indicadores agregados e o ponteiro ativo por recorte. A versão é o hash da representação canônica de metadados e indicadores. Uma carga igual reutiliza a versão. Uma carga rejeitada durante a transação preserva o ponteiro anterior. O CSV não sobrescreve arquivos e inclui a versão, território, indicador, unidade e valor. Valores nulos são escritos como campo vazio.
+
+O recorte sp-capital-2014 exportou 14 indicadores a partir das fontes reais do piloto. A rota importar foi exercitada com CNES sintético e população oficial. Metadados com natureza csv_fornecido indicam uma entrada declarada pelo operador. Esse recorte não é evidência de oferta SUS de 2024.

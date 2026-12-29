@@ -1,0 +1,130 @@
+"""Data mart local de indicadores agregados e snapshots reproduzíveis."""
+import argparse
+from contextlib import closing
+import csv
+from hashlib import sha256
+import json
+from pathlib import Path
+import sqlite3
+
+from auditar_municipal import audit, CIDADE
+from dados import combine, establishments, population
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS snapshot(
+  versao TEXT PRIMARY KEY,
+  recorte TEXT NOT NULL,
+  metadados TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS indicador(
+  versao TEXT NOT NULL REFERENCES snapshot(versao),
+  territorio TEXT NOT NULL,
+  indicador TEXT NOT NULL,
+  unidade TEXT NOT NULL,
+  valor REAL,
+  PRIMARY KEY(versao, territorio, indicador)
+);
+CREATE TABLE IF NOT EXISTS ativo(
+  recorte TEXT PRIMARY KEY,
+  versao TEXT NOT NULL REFERENCES snapshot(versao)
+);
+"""
+
+
+def encode(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False)
+
+
+def publish(path, scope, metadata, facts):
+    rows = sorted(facts)
+    version = sha256(encode([scope, metadata, rows]).encode()).hexdigest()
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("PRAGMA foreign_keys=ON")
+        db.executescript(SCHEMA)
+        db.execute("BEGIN IMMEDIATE")
+        inserted = db.execute("INSERT OR IGNORE INTO snapshot VALUES (?,?,?)",
+                              (version, scope, encode(metadata))).rowcount
+        if inserted:
+            db.executemany("INSERT INTO indicador VALUES (?,?,?,?,?)",
+                           ((version, *row) for row in rows))
+        db.execute("INSERT INTO ativo VALUES (?,?) ON CONFLICT(recorte) DO UPDATE "
+                   "SET versao=excluded.versao", (scope, version))
+    return version
+
+
+def municipal(cadastro, ibge):
+    report = audit(cadastro, ibge)
+    if sum(row["registros"] for row in report["regioes"].values()) != report["registros"]:
+        raise ValueError("Total regional divergente")
+    facts = [(CIDADE, metric, unit, report[metric]) for metric, unit in
+             (("registros", "linhas"), ("cnes_distintos", "códigos"),
+              ("habitantes", "pessoas"), ("cnes_distintos_por_10_mil", "códigos / 10 mil habitantes"))]
+    for region, row in report["regioes"].items():
+        facts.extend((f"{CIDADE}/{region}", metric, unit, row[metric])
+                     for metric, unit in (("registros", "linhas"), ("cnes_distintos", "códigos")))
+    metadata = dict(ano=2014, natureza="cadastro_municipal_historico",
+                    fonte="Prefeitura de São Paulo e IBGE",
+                    sha256_cadastro=report["sha256_cadastro"], sha256_ibge=report["sha256_ibge"])
+    return metadata, facts
+
+
+def normalized(path, raw, competence, uf):
+    year = int(competence[:4])
+    pop = population(raw, year)
+    if uf is not None:
+        pop = {key: value for key, value in pop.items() if key.startswith(uf)}
+    if not pop:
+        raise ValueError("Recorte sem população cadastrada")
+    counts = establishments(path, competence)
+    facts = []
+    for row in combine(pop, counts):
+        facts.extend((row["municipio_ibge"], metric, unit, row[metric]) for metric, unit in
+                     (("habitantes", "pessoas"), ("estabelecimentos_sus", "estabelecimentos"),
+                      ("por_10_mil", "estabelecimentos / 10 mil habitantes")))
+    metadata = dict(ano=year, competencia=competence, uf_ibge=uf, natureza="csv_fornecido",
+                    sha256_cadastro=sha256(path.read_bytes()).hexdigest(), sha256_ibge=sha256(raw).hexdigest())
+    return metadata, facts
+
+
+def query(path, scope):
+    uri = path.resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        row = db.execute(
+            "SELECT snapshot.versao, metadados FROM ativo JOIN snapshot USING(versao) "
+            "WHERE ativo.recorte=?", (scope,)).fetchone()
+        if row is None:
+            raise ValueError("Recorte inexistente")
+        version, metadata = row
+        results = db.execute("SELECT territorio,indicador,unidade,valor FROM indicador "
+                             "WHERE versao=? ORDER BY territorio,indicador", (version,)).fetchall()
+    return version, json.loads(metadata), results
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser()
+    cli.add_argument("--banco", type=Path, required=True)
+    actions = cli.add_subparsers(dest="action", required=True)
+    hist = actions.add_parser("piloto")
+    hist.add_argument("cadastro", type=Path)
+    hist.add_argument("ibge", type=Path)
+    custom = actions.add_parser("importar")
+    custom.add_argument("cadastro", type=Path)
+    custom.add_argument("ibge", type=Path)
+    custom.add_argument("--competencia", required=True)
+    custom.add_argument("--uf")
+    export = actions.add_parser("exportar")
+    export.add_argument("recorte")
+    export.add_argument("saida", type=Path)
+    args = cli.parse_args()
+    if args.action == "piloto":
+        meta, rows = municipal(args.cadastro.read_bytes(), args.ibge.read_bytes())
+        print(publish(args.banco, "sp-capital-2014", meta, rows))
+    elif args.action == "importar":
+        meta, rows = normalized(args.cadastro, args.ibge.read_bytes(), args.competencia, args.uf)
+        print(publish(args.banco, f"csv-{args.uf or 'br'}-{args.competencia}", meta, rows))
+    else:
+        version, _, rows = query(args.banco, args.recorte)
+        with args.saida.open("x", encoding="utf-8", newline="") as output:
+            writer = csv.writer(output)
+            writer.writerow(("versao","territorio","indicador","unidade","valor"))
+            writer.writerows((version, *row) for row in rows)
