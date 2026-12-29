@@ -1,0 +1,41 @@
+{
+  "ano": 2014,
+  "municipio_ibge": "3550308",
+  "habitantes": 11895893,
+  "registros": 1467,
+  "registros_com_cnes": 1431,
+  "registros_sem_cnes_utilizavel": 36,
+  "cnes_distintos": 1033,
+  "registros_adicionais_para_cnes_repetidos": 398,
+  "cnes_distintos_por_10_mil": 0.8683669229371851,
+  "administracao_codigo_texto_inconsistente": 3,
+  "registros_por_administracao": {
+    "Estadual": 70,
+    "Municipal": 1299,
+    "Privado": 98
+  },
+  "regioes": {
+    "Centro": {
+      "registros": 79,
+      "cnes_distintos": 51
+    },
+    "Leste": {
+      "registros": 521,
+      "cnes_distintos": 364
+    },
+    "Norte": {
+      "registros": 280,
+      "cnes_distintos": 193
+    },
+    "Oeste": {
+      "registros": 128,
+      "cnes_distintos": 82
+    },
+    "Sul": {
+      "registros": 459,
+      "cnes_distintos": 343
+    }
+  },
+  "sha256_cadastro": "9073731c07f0c182bda473d8a896ecff7cac3e3c6cec0a53f68b9ba47c8244fb",
+  "sha256_ibge": "0bac4d871e38bd218e14a68045fd656d7f44d18110325aadd18b7194b49d5041"
+}

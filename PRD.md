@@ -23,3 +23,7 @@ O indicador descreve oferta cadastrada. Acesso efetivo, ocupação, capacidade i
 | 4/4 | Revisão e portfólio | Pareceres independentes, instalação limpa, testes em Docker, CI e documentação com números verificados. Publicar somente no destino autorizado. |
 
 Registros ausentes devem aparecer como desconhecidos. Zero exige fonte ou cobertura de importação comprovada. Taxa sem população positiva fica nula. Cada UF deve ser analisada na competência e no recorte declarado. Se a oferta real não estiver acessível, não divulgar indicadores de oferta sintéticos como medição.
+
+## Piloto alternativo de auditoria
+
+Enquanto o CNES estadual mensal não estiver disponível, o cadastro oficial de São Paulo de 2014 permite verificar leitura de fonte real, duplicidade de códigos e conciliação com a população da capital no mesmo ano. Esse piloto mede registros e códigos distintos. Não substitui os critérios de aceite da oferta SUS estadual.
