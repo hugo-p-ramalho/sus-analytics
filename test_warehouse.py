@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import sqlite3
 import unittest
 
-from warehouse import publish, query
+from warehouse import backup, publish, query
 
 
 class WarehouseTest(unittest.TestCase):
@@ -21,3 +21,20 @@ class WarehouseTest(unittest.TestCase):
                                                    [("3550308", "registros", "linhas", 4)]))
             with sqlite3.connect(db) as connection:
                 self.assertEqual(connection.execute("SELECT COUNT(*) FROM snapshot").fetchone()[0], 1)
+
+    def test_backup_preserves_snapshots_and_never_overwrites(self):
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "live.db"
+            target = Path(directory) / "backup.db"
+            old = publish(source, "pilot", {}, [("3550308", "registros", "linhas", 1)])
+            newest = publish(source, "pilot", {}, [("3550308", "registros", "linhas", 2)])
+            backup(source, target)
+            publish(source, "pilot", {}, [("3550308", "registros", "linhas", 3)])
+            with self.assertRaises(FileExistsError):
+                backup(source, target)
+            self.assertEqual(query(target, "pilot")[0], newest)
+            self.assertEqual(query(target, "pilot", old)[2][0][-1], 1)
+            self.assertFalse((Path(directory) / "missing.db").exists())
+            with self.assertRaises(sqlite3.OperationalError):
+                backup(Path(directory) / "missing.db", Path(directory) / "invalid.db")
+            self.assertFalse((Path(directory) / "invalid.db").exists())

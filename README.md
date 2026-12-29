@@ -64,3 +64,14 @@ Abra `/painel/` para consultar e exportar resultados e `/docs` para o contrato O
 O estado é `historico` para o piloto municipal e `fonte_nao_validada` para arquivos importados. O serviço mantém esses dois estados até existir um adaptador oficial reconciliado e um processo de homologação. Em uma implantação SUS, valide a definição de atendimento ao SUS, a competência e a cobertura de todos os municípios com o responsável local. Defina também responsável por atualizações, alerta de atraso, controle de acesso e restauração antes de liberar uso operacional.
 
 O formulário oficial do [TabNet para São Paulo](https://tabnet.datasus.gov.br/cgi/deftohtm.exe?cnes/cnv/estabsp.def) lista agosto de 2024 e descreve estabelecimentos ativos no cadastro nacional. A execução da consulta expirou no ambiente de teste. O formulário consultado não expunha filtro explícito de atendimento ao SUS.
+
+## Recuperação do banco
+
+Gere uma cópia consistente com o mecanismo de backup do SQLite. A cópia é verificada antes de aparecer no destino. Use um nome novo em um diretório existente de um sistema de arquivos com suporte a links físicos.
+
+```bash
+python warehouse.py --banco indicadores.db backup copias/indicadores-2024-08.db
+python warehouse.py --banco copias/indicadores-2024-08.db exportar sp-capital-2014 verificacao.csv
+```
+
+Para recuperar o serviço, configure `SUS_DB` para apontar para a cópia e reinicie a API. Confira a versão do recorte e o estado retornados por `/v1/recortes/{recorte}` antes de reabrir o acesso. Preserve uma cópia fora do volume principal e registre os testes periódicos de recuperação.

@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
+from tempfile import TemporaryDirectory
 
 from auditar_municipal import audit, CIDADE
 from dados import combine, establishments, population
@@ -86,6 +87,23 @@ def normalized(path, raw, competence, uf):
     return metadata, facts
 
 
+def backup(path, destination):
+    """Copy a consistent SQLite snapshot and expose it only after validation."""
+    uri = path.resolve().as_uri() + "?mode=ro"
+    with TemporaryDirectory(dir=destination.parent) as directory:
+        staging = Path(directory) / "backup.db"
+        with closing(sqlite3.connect(uri, uri=True)) as source, \
+                closing(sqlite3.connect(staging)) as target:
+            source.backup(target)
+            if target.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                raise ValueError("Backup com falha de integridade")
+            if target.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                raise ValueError("Backup com referências inconsistentes")
+        if not list_scopes(staging):
+            raise ValueError("Backup sem recortes ativos")
+        destination.hardlink_to(staging)
+
+
 def list_scopes(path):
     uri = path.resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
@@ -125,6 +143,8 @@ if __name__ == "__main__":
     export = actions.add_parser("exportar")
     export.add_argument("recorte")
     export.add_argument("saida", type=Path)
+    copy = actions.add_parser("backup")
+    copy.add_argument("saida", type=Path)
     args = cli.parse_args()
     if args.action == "piloto":
         meta, rows = municipal(args.cadastro.read_bytes(), args.ibge.read_bytes())
@@ -132,6 +152,8 @@ if __name__ == "__main__":
     elif args.action == "importar":
         meta, rows = normalized(args.cadastro, args.ibge.read_bytes(), args.competencia, args.uf)
         print(publish(args.banco, f"csv-{args.uf or 'br'}-{args.competencia}", meta, rows))
+    elif args.action == "backup":
+        backup(args.banco, args.saida)
     else:
         version, _, rows = query(args.banco, args.recorte)
         with args.saida.open("x", encoding="utf-8", newline="") as output:
