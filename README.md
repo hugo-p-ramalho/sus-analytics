@@ -44,3 +44,23 @@ python warehouse.py --banco indicadores.db importar exemplo-cnes.csv populacao.j
 O SQLite guarda versões, indicadores agregados e o ponteiro ativo por recorte. A versão é o hash da representação canônica de metadados e indicadores. Uma carga igual reutiliza a versão. Uma carga rejeitada durante a transação preserva o ponteiro anterior. O CSV não sobrescreve arquivos e inclui a versão, território, indicador, unidade e valor. Valores nulos são escritos como campo vazio.
 
 O recorte sp-capital-2014 exportou 14 indicadores a partir das fontes reais do piloto. A rota importar foi exercitada com CNES sintético e população oficial. Metadados com natureza csv_fornecido indicam uma entrada declarada pelo operador. Esse recorte não é evidência de oferta SUS de 2024.
+
+## API e painel do piloto
+
+Instale as dependências com `python -m pip install -r requirements-api.txt`. Use um banco já carregado pelo CLI:
+
+```bash
+export SUS_DB="$PWD/indicadores.db"
+python -m uvicorn api:create_app --factory --host 127.0.0.1 --port 8000
+```
+
+Abra `/painel/` para consultar e exportar resultados e `/docs` para o contrato OpenAPI. Para exigir autenticação, configure `SUS_REQUIRE_KEY=1` e injete `SUS_API_KEY` por meio do armazenamento de segredos da implantação. O consumidor envia a chave no cabeçalho `X-API-Key`. Use TLS e controle de acesso na rede antes de disponibilizar o serviço a terceiros.
+
+- `GET /v1/recortes` lista os recortes carregados.
+- `GET /v1/recortes/{recorte}` retorna metadados, versão, estado operacional e indicadores. Aceita `territorio`, `limite`, `offset` e `versao`. Fixe a versão durante a paginação se o banco recebe atualizações.
+- `GET /v1/recortes/{recorte}/csv` exporta todo o recorte, aceita `versao` e inclui a versão e o estado operacional nos cabeçalhos da resposta. O valor desconhecido sai como `null` em JSON e campo vazio em CSV.
+- `GET /health` verifica a leitura do banco. A saúde do serviço é independente da validação dos dados.
+
+O estado é `historico` para o piloto municipal e `fonte_nao_validada` para arquivos importados. O serviço mantém esses dois estados até existir um adaptador oficial reconciliado e um processo de homologação. Em uma implantação SUS, valide a definição de atendimento ao SUS, a competência e a cobertura de todos os municípios com o responsável local. Defina também responsável por atualizações, alerta de atraso, controle de acesso e restauração antes de liberar uso operacional.
+
+O formulário oficial do [TabNet para São Paulo](https://tabnet.datasus.gov.br/cgi/deftohtm.exe?cnes/cnv/estabsp.def) lista agosto de 2024 e descreve estabelecimentos ativos no cadastro nacional. A execução da consulta expirou no ambiente de teste. O formulário consultado não expunha filtro explícito de atendimento ao SUS.

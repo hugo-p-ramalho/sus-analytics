@@ -86,12 +86,22 @@ def normalized(path, raw, competence, uf):
     return metadata, facts
 
 
-def query(path, scope):
+def list_scopes(path):
     uri = path.resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
-        row = db.execute(
-            "SELECT snapshot.versao, metadados FROM ativo JOIN snapshot USING(versao) "
-            "WHERE ativo.recorte=?", (scope,)).fetchone()
+        return [row[0] for row in db.execute("SELECT recorte FROM ativo ORDER BY recorte")]
+
+def query(path, scope, version=None):
+    uri = path.resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        if version is None:
+            row = db.execute(
+                "SELECT snapshot.versao, metadados FROM ativo JOIN snapshot USING(versao) "
+                "WHERE ativo.recorte=?", (scope,)).fetchone()
+        else:
+            row = db.execute(
+                "SELECT versao, metadados FROM snapshot WHERE recorte=? AND versao=?",
+                (scope, version)).fetchone()
         if row is None:
             raise ValueError("Recorte inexistente")
         version, metadata = row
