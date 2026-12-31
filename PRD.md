@@ -27,3 +27,7 @@ Registros ausentes devem aparecer como desconhecidos. Zero exige fonte ou cobert
 ## Piloto alternativo de auditoria
 
 Enquanto o CNES estadual mensal não estiver disponível, o cadastro oficial de São Paulo de 2014 permite verificar leitura de fonte real, duplicidade de códigos e conciliação com a população da capital no mesmo ano. Esse piloto mede registros e códigos distintos. Não substitui os critérios de aceite da oferta SUS estadual.
+
+## Recorte principal aprovado para entrega
+
+O primeiro uso passa a ser acompanhamento das metas de saúde publicadas pela Prefeitura de São Paulo no Relatório Anual de Gestão de 2024. Critérios de aceite: importar a edição oficial sem alterar unidades, preservar valores textuais, mostrar metas previstas e realizadas na API e no painel, garantir paridade CSV e provar recuperação e execução em contêiner. O recorte estadual de oferta CNES fica como expansão independente.

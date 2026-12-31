@@ -20,6 +20,8 @@ KEY = APIKeyHeader(name="X-API-Key", auto_error=False)
 def operational_status(metadata):
     if metadata["natureza"] == "cadastro_municipal_historico":
         return "historico"
+    if metadata["natureza"] == "metas_municipais_publicadas":
+        return "relatorio_oficial_publicado"
     return "fonte_nao_validada"
 
 

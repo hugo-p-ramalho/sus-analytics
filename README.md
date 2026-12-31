@@ -100,3 +100,23 @@ python reconciliar.py cnes-normalizado.csv ibge.json referencia.csv \
 ```
 
 O relatório lista chaves desconhecidas, municípios ausentes, valores divergentes e hashes dos insumos. Havendo divergência ou cobertura incompleta, o comando retorna código 1. A conciliação é uma evidência para a revisão da equipe responsável pela homologação.
+
+## Entrega principal · metas municipais de saúde de 2024
+
+O recorte `sp-capital-metas-2024` acompanha valores previstos e realizados do Relatório Anual de Gestão da Secretaria Municipal da Saúde de São Paulo. São **258 metas e 516 valores**, dos quais 514 são numéricos e dois foram publicados em formato textual. A fonte municipal declara licença Creative Commons Atribuição. [Relatório e arquivo oficial](https://dados.prefeitura.sp.gov.br/dataset/relatorio-anual-de-gestao-saude)
+
+| Meta | Indicador | Previsto | Realizado | Fonte no relatório |
+|---|---|---:|---:|---|
+| 1.11.1 | Atividades coletivas de práticas integrativas (PICS) | 70.000 | 133.119 | SIA-SUS |
+| 1.11.2 | UBS com práticas integrativas | 87% | 97% | SIGA-Saúde |
+| 4.47.2 | Cobertura efetiva de Atenção Básica na STS Sé | 35,24% | 39,1% | SISAB e SEADE |
+
+O pacote de entrega inclui `indicadores.db` já carregado e `metas-sp-2024.csv` exportado. Para reproduzir a carga, baixe o CSV **Resultados e Indicadores - PMS** de 2024 no catálogo e execute:
+
+```bash
+python warehouse.py --banco indicadores.db metas-sp-2024 caminho/do/arquivo.csv
+```
+
+O importador confere o SHA-256 da edição analisada. A API identifica o recorte como `relatorio_oficial_publicado`. Os identificadores usam `Meta_ID:previsto` e `Meta_ID:realizado`. Título, método, fonte e valores textuais constam em `metadados.definicoes`; o CSV mantém a coluna de valores numérica e deixa vazias as duas células textuais. O código IBGE 3550308 identifica a jurisdição do relatório. Alguns indicadores descrevem áreas específicas, identificadas em seus títulos e definições.
+
+A integração foi validada no Docker em Linux, com banco restaurado e montado somente para leitura, autenticação, painel em 390 e 1280 px, paginação e paridade do CSV com a linha de comando. Nesta nuvem, o build usou a CA do ambiente por meio do segredo opcional `cloud_ca`. O relatório cobre metas municipais de 2024. O recorte de oferta estadual por CNES permanece separado e pendente de fonte validada.

@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 SUS_REQUIRE_KEY=1 SUS_DB=/dados
 RUN --mount=type=bind,source=.,target=/src --mount=type=secret,id=cloud_ca \
     if [ -f /run/secrets/cloud_ca ]; then export PIP_CERT=/run/secrets/cloud_ca; fi && \
     python -m pip install --no-cache-dir -r /src/requirements-api.txt && \
-    cp /src/api.py /src/warehouse.py /src/dados.py /src/auditar_municipal.py . && \
+    cp /src/api.py /src/warehouse.py /src/dados.py /src/auditar_municipal.py /src/rag_municipal.py . && \
     cp -r /src/web . && chmod -R a+rX /app
 USER 65532:65532
 EXPOSE 8000

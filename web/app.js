@@ -27,7 +27,9 @@ async function show() {
   version = data.versao;
   const historical = data.estado_operacional === "historico";
   el("status").textContent = historical ? "Cadastro histórico. Indicadores de registro, sem medida de atendimento ao SUS." :
-    "Recorte sem liberação operacional.";
+    data.estado_operacional === "relatorio_oficial_publicado" ?
+      `${data.metadados.metas} metas publicadas · São Paulo (capital)` :
+      "Recorte sem liberação operacional.";
   el("source").textContent = (data.metadados.fonte || "CSV fornecido") +
     " · " + (data.metadados.competencia || data.metadados.ano);
   el("version").textContent = "Versão " + version.slice(0,12);
@@ -35,8 +37,11 @@ async function show() {
   table.replaceChildren();
   for (const r of data.indicadores) {
     const row = table.insertRow();
-    for (const value of [r.territorio,r.indicador.replaceAll("_"," "),
-                         r.valor == null ? "Sem informação" : fmt.format(r.valor),r.unidade])
+    const [code, kind] = r.indicador.split(":");
+    const meta = data.metadados.definicoes?.[code];
+    const label = meta ? `${code} · ${meta.titulo || "Indicador"} · ${kind}` : r.indicador.replaceAll("_"," ");
+    const valueText = r.valor == null ? meta?.valores_textuais[kind] ?? "Sem informação" : fmt.format(r.valor);
+    for (const value of [r.territorio, label, valueText, r.unidade])
       row.insertCell().textContent = value;
   }
   el("previous").disabled = offset === 0;
