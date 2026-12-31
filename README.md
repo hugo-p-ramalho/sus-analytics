@@ -75,3 +75,17 @@ python warehouse.py --banco copias/indicadores-2024-08.db exportar sp-capital-20
 ```
 
 Para recuperar o serviço, configure `SUS_DB` para apontar para a cópia e reinicie a API. Confira a versão do recorte e o estado retornados por `/v1/recortes/{recorte}` antes de reabrir o acesso. Preserve uma cópia fora do volume principal e registre os testes periódicos de recuperação.
+
+## Instalação limpa e contêiner
+
+Execute a suíte em Python 3.12 com `python -m pip install -r requirements-test.txt` e `python -m unittest -v`.
+
+Construa a imagem com `docker build -t sus-analytics:local .`. O contêiner executa sem privilégios de root e exige uma chave por padrão. Exporte a variável `SUS_API_KEY` a partir do armazenamento de segredos do ambiente e monte o banco pronto para leitura:
+
+```bash
+docker run --rm -p 127.0.0.1:8782:8000 -e SUS_API_KEY \
+  --mount "type=bind,source=$PWD/indicadores.db,target=/dados/indicadores.db,readonly" \
+  sus-analytics:local
+```
+
+O arquivo precisa estar legível pelo UID 65532 dentro do contêiner. Valide `/health`, o acesso autenticado a `/v1/recortes` e o estado operacional do recorte antes de disponibilizar o serviço.

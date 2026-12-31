@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!requirements-api.txt
+!api.py
+!warehouse.py
+!dados.py
+!auditar_municipal.py
+!web/
+!web/**
