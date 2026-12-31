@@ -89,3 +89,14 @@ docker run --rm -p 127.0.0.1:8782:8000 -e SUS_API_KEY \
 ```
 
 O arquivo precisa estar legível pelo UID 65532 dentro do contêiner. Valide `/health`, o acesso autenticado a `/v1/recortes` e o estado operacional do recorte antes de disponibilizar o serviço.
+
+## Conciliação para homologação
+
+Use uma tabulação oficial independente da mesma competência, território e definição de atendimento ao SUS. Prepare um CSV com cabeçalho `municipio_ibge,estabelecimentos_sus` e uma linha por município, incluindo zeros confirmados pela fonte.
+
+```bash
+python reconciliar.py cnes-normalizado.csv ibge.json referencia.csv \
+  --competencia 2024-08 --uf 35 > conciliacao.json
+```
+
+O relatório lista chaves desconhecidas, municípios ausentes, valores divergentes e hashes dos insumos. Havendo divergência ou cobertura incompleta, o comando retorna código 1. A conciliação é uma evidência para a revisão da equipe responsável pela homologação.

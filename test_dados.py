@@ -23,3 +23,23 @@ class ContractsTest(unittest.TestCase):
             establishments(Path("exemplo-cnes.csv"), "2024-09")
         with self.assertRaisesRegex(ValueError, "não conciliados"):
             list(combine({}, {"3550308": 1}))
+
+    def test_reconciliation_detects_municipal_differences_when_total_matches(self):
+        from reconciliar import reconcile
+
+        codes = ("3509502", "3550308")
+        rows = [{"localidade": {"id": code, "nivel": {"id": "N6"}, "nome": code},
+                 "serie": {"2024": "10000"}} for code in codes]
+        ibge = json.dumps([{"id": "9324", "unidade": "Pessoas",
+                           "resultados": [{"series": rows}]}]).encode()
+        header = b"municipio_ibge,estabelecimentos_sus\n"
+        cad = Path("exemplo-cnes.csv")
+        exact = reconcile(cad, ibge, header + b"3509502,0\n3550308,1\n", "2024-08", "35")
+        self.assertTrue(exact["reconciliado"])
+        swapped = reconcile(cad, ibge, header + b"3509502,1\n3550308,0\n", "2024-08", "35")
+        self.assertEqual(swapped["total_apurado"], swapped["total_referencia"])
+        self.assertEqual(len(swapped["divergencias"]), 2)
+        self.assertFalse(swapped["reconciliado"])
+        missing = reconcile(cad, ibge, header + b"3550308,1\n", "2024-08", "35")
+        self.assertEqual(missing["sem_referencia"], ["3509502"])
+        self.assertFalse(missing["reconciliado"])
