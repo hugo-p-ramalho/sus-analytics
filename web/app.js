@@ -29,7 +29,9 @@ async function show() {
   el("status").textContent = historical ? "Cadastro histórico. Indicadores de registro, sem medida de atendimento ao SUS." :
     data.estado_operacional === "relatorio_oficial_publicado" ?
       `${data.metadados.metas} metas publicadas · São Paulo (capital)` :
-      "Recorte sem liberação operacional.";
+      data.metadados.natureza === "vigilancia_dengue" ?
+        `Dengue · ${data.metadados.municipios_validos}/${data.metadados.municipios_previstos} municípios com série completa` :
+        "Recorte sem liberação operacional.";
   el("source").textContent = (data.metadados.fonte || "CSV fornecido") +
     " · " + (data.metadados.competencia || data.metadados.ano);
   el("version").textContent = "Versão " + version.slice(0,12);

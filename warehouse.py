@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from auditar_municipal import audit, CIDADE
 from dados import combine, establishments, population
 from rag_municipal import SCOPE, official_report
+from dengue_sp import SCOPE as DENGUE_SCOPE, dengue_snapshot
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS snapshot(
@@ -138,6 +139,9 @@ if __name__ == "__main__":
     hist.add_argument("ibge", type=Path)
     rag = actions.add_parser("metas-sp-2024")
     rag.add_argument("relatorio", type=Path)
+    dengue = actions.add_parser("dengue-sp-2024")
+    dengue.add_argument("series", type=Path)
+    dengue.add_argument("ibge", type=Path)
     custom = actions.add_parser("importar")
     custom.add_argument("cadastro", type=Path)
     custom.add_argument("ibge", type=Path)
@@ -155,6 +159,9 @@ if __name__ == "__main__":
     elif args.action == "metas-sp-2024":
         meta, rows = official_report(args.relatorio.read_bytes())
         print(publish(args.banco, SCOPE, meta, rows))
+    elif args.action == "dengue-sp-2024":
+        meta, rows = dengue_snapshot(args.series, args.ibge.read_bytes())
+        print(publish(args.banco, DENGUE_SCOPE, meta, rows))
     elif args.action == "importar":
         meta, rows = normalized(args.cadastro, args.ibge.read_bytes(), args.competencia, args.uf)
         print(publish(args.banco, f"csv-{args.uf or 'br'}-{args.competencia}", meta, rows))

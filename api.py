@@ -22,6 +22,8 @@ def operational_status(metadata):
         return "historico"
     if metadata["natureza"] == "metas_municipais_publicadas":
         return "relatorio_oficial_publicado"
+    if metadata["natureza"] == "vigilancia_dengue":
+        return "serie_publica_completa" if metadata["cobertura_completa"] else "serie_publica_parcial"
     return "fonte_nao_validada"
 
 

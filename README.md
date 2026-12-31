@@ -120,3 +120,19 @@ python warehouse.py --banco indicadores.db metas-sp-2024 caminho/do/arquivo.csv
 O importador confere o SHA-256 da edição analisada. A API identifica o recorte como `relatorio_oficial_publicado`. Os identificadores usam `Meta_ID:previsto` e `Meta_ID:realizado`. Título, método, fonte e valores textuais constam em `metadados.definicoes`; o CSV mantém a coluna de valores numérica e deixa vazias as duas células textuais. O código IBGE 3550308 identifica a jurisdição do relatório. Alguns indicadores descrevem áreas específicas, identificadas em seus títulos e definições.
 
 A integração foi validada no Docker em Linux, com banco restaurado e montado somente para leitura, autenticação, painel em 390 e 1280 px, paginação e paridade do CSV com a linha de comando. Nesta nuvem, o build usou a CA do ambiente por meio do segredo opcional `cloud_ca`. O relatório cobre metas municipais de 2024. O recorte de oferta estadual por CNES permanece separado e pendente de fonte validada.
+
+## Vigilância estadual · dengue em São Paulo, 2024
+
+O recorte `sp-dengue-2024` usa o campo semanal `casos` do InfoDengue e a população municipal estimada pelo SIDRA/IBGE (tabela 6579, variável 9324). A métrica anual soma as notificações da semana epidemiológica 01 à 52. A taxa divide essa soma pela população estimada e multiplica por 100 mil. As notificações estão sujeitas a revisão na origem. [InfoDengue](https://info.dengue.mat.br/) · [IBGE/SIDRA](https://sidra.ibge.gov.br/tabela/6579)
+
+```bash
+python coletar_dengue_sp.py fontes-dengue
+python warehouse.py --banco indicadores.db dengue-sp-2024 fontes-dengue fontes-dengue/ibge.json
+python warehouse.py --banco indicadores.db exportar sp-dengue-2024 dengue-sp-2024.csv
+```
+
+A coleta reutiliza séries válidas e tenta novamente as pendências. Cada município publicado tem 52 semanas únicas e contagens inteiras não negativas. Os metadados incluem cobertura, pendências e os hashes das séries validadas. O território `35` recebe a soma estadual, a taxa e os totais por semana somente com os 645 municípios completos. Na API, use `?territorio=35` para obter o recorte estadual e `?territorio=3550308` para consultar a capital. O painel exibe o estado de cobertura. A vigilância é um recorte separado das metas municipais e da oferta cadastrada no CNES.
+
+### Resultados validados
+
+A versão entregue cobre **645 de 645 municípios, com 33.540 observações semanais**. O campo anual acumulado do InfoDengue na semana 52 coincidiu com a soma semanal em todos os municípios. O total estadual foi de **3.925.625 notificações**, ou **8.538,94 por 100 mil habitantes**, usando o denominador IBGE de **45.973.194** pessoas. A semana epidemiológica 15 somou **239.417 notificações**, o maior valor semanal do recorte. Esses resultados descrevem as notificações publicadas para 2024 e podem mudar com revisões na fonte.

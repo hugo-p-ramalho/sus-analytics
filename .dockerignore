@@ -4,6 +4,7 @@
 !api.py
 !warehouse.py
 !rag_municipal.py
+!dengue_sp.py
 !dados.py
 !auditar_municipal.py
 !web/
