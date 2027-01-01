@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 import csv
 from hashlib import sha256
+import io
 import json
 from pathlib import Path
 import re
@@ -33,11 +34,15 @@ def population(raw, year):
 
 
 def establishments(path, competence):
+    return establishment_counts(path.read_bytes(), competence)
+
+
+def establishment_counts(raw, competence):
     wanted = {"cnes", "municipio_ibge", "competencia", "ativo", "atende_sus"}
     if not MONTH.fullmatch(competence):
         raise ValueError("Competência deve seguir AAAA-MM")
     seen, counts = set(), Counter()
-    with path.open(encoding="utf-8-sig", newline="") as source:
+    with io.StringIO(raw.decode("utf-8-sig"), newline="") as source:
         rows = csv.DictReader(source, strict=True)
         fields = rows.fieldnames or []
         if len(fields) != len(wanted) or set(fields) != wanted:

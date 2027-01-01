@@ -1,11 +1,49 @@
+from hashlib import sha256
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from dados import combine, establishments, population
 
 
 class ContractsTest(unittest.TestCase):
+    def test_cnes_counts_and_hash_use_the_same_read(self):
+        from reconciliar import reconcile
+        from warehouse import normalized
+
+        code = "3550308"
+        rows = [{"localidade": {"id": code, "nivel": {"id": "N6"}, "nome": code},
+                 "serie": {"2024": "10000"}}]
+        ibge = json.dumps([{"id": "9324", "unidade": "Pessoas",
+                           "resultados": [{"series": rows}]}]).encode()
+        header = b"cnes,municipio_ibge,competencia,ativo,atende_sus\n"
+        initial = header + b"0000001,3550308,2024-08,1,0\n"
+        replacement = header + b"0000001,3550308,2024-08,1,1\n"
+        reference = b"municipio_ibge,estabelecimentos_sus\n3550308,1\n"
+        with TemporaryDirectory() as directory:
+            cadastro = Path(directory) / "cadastro.csv"
+            cadastro.write_bytes(initial)
+
+            def read_after_replace(path):
+                path.write_bytes(replacement)
+                return replacement
+
+            with patch.object(Path, "read_bytes", autospec=True,
+                              side_effect=read_after_replace) as read:
+                meta, facts = normalized(cadastro, ibge, "2024-08", "35")
+                read.assert_called_once_with(cadastro)
+            self.assertEqual(meta["sha256_cadastro"], sha256(replacement).hexdigest())
+            self.assertIn((code, "estabelecimentos_sus", "estabelecimentos", 1), facts)
+            cadastro.write_bytes(initial)
+            with patch.object(Path, "read_bytes", autospec=True,
+                              side_effect=read_after_replace) as read:
+                result = reconcile(cadastro, ibge, reference, "2024-08", "35")
+                read.assert_called_once_with(cadastro)
+            self.assertTrue(result["reconciliado"])
+            self.assertEqual(result["sha256_cadastro"], sha256(replacement).hexdigest())
+
     def test_join_keeps_missing_distinct_from_zero(self):
         codes = ["3509502", "3550308", "3525904"]
         rows = [{"localidade": {"id": code, "nivel": {"id": "N6"}, "nome": code},

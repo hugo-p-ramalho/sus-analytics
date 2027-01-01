@@ -6,11 +6,12 @@ import io
 import json
 from pathlib import Path
 
-from dados import establishments, population
+from dados import establishment_counts, population
 
 
 def reconcile(cad, ibge, reference, competence, uf):
-    observed = establishments(cad, competence)
+    cadastro_raw = cad.read_bytes()
+    observed = establishment_counts(cadastro_raw, competence)
     pop = {code for code in population(ibge, int(competence[:4])) if code.startswith(uf)}
     if not pop:
         raise ValueError("UF ausente na população")
@@ -35,7 +36,7 @@ def reconcile(cad, ibge, reference, competence, uf):
                 sem_cadastro=missing_observed, sem_referencia=missing_reference,
                 chaves_invalidas=unknown, divergencias=differences,
                 reconciliado=not any((missing_observed, missing_reference, unknown, differences)),
-                sha256_cadastro=sha256(cad.read_bytes()).hexdigest(),
+                sha256_cadastro=sha256(cadastro_raw).hexdigest(),
                 sha256_ibge=sha256(ibge).hexdigest(),
                 sha256_referencia=sha256(reference).hexdigest())
 

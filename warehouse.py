@@ -9,7 +9,7 @@ import sqlite3
 from tempfile import TemporaryDirectory
 
 from auditar_municipal import audit, CIDADE
-from dados import combine, establishments, population
+from dados import combine, establishment_counts, population
 from rag_municipal import SCOPE, official_report
 from dengue_sp import SCOPE as DENGUE_SCOPE, dengue_snapshot
 
@@ -96,14 +96,15 @@ def normalized(path, raw, competence, uf):
         pop = {key: value for key, value in pop.items() if key.startswith(uf)}
     if not pop:
         raise ValueError("Recorte sem população cadastrada")
-    counts = establishments(path, competence)
+    cadastro_raw = path.read_bytes()
+    counts = establishment_counts(cadastro_raw, competence)
     facts = []
     for row in combine(pop, counts):
         facts.extend((row["municipio_ibge"], metric, unit, row[metric]) for metric, unit in
                      (("habitantes", "pessoas"), ("estabelecimentos_sus", "estabelecimentos"),
                       ("por_10_mil", "estabelecimentos / 10 mil habitantes")))
     metadata = dict(ano=year, competencia=competence, uf_ibge=uf, natureza="csv_fornecido",
-                    sha256_cadastro=sha256(path.read_bytes()).hexdigest(), sha256_ibge=sha256(raw).hexdigest())
+                    sha256_cadastro=sha256(cadastro_raw).hexdigest(), sha256_ibge=sha256(raw).hexdigest())
     return metadata, facts
 
 
