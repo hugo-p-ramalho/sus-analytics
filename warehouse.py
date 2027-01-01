@@ -111,7 +111,7 @@ def list_scopes(path):
     with closing(sqlite3.connect(uri, uri=True)) as db:
         return [row[0] for row in db.execute("SELECT recorte FROM ativo ORDER BY recorte")]
 
-def query(path, scope, version=None):
+def _query(path, scope, version, territory=None, limit=None, offset=0):
     uri = path.resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         if version is None:
@@ -125,9 +125,32 @@ def query(path, scope, version=None):
         if row is None:
             raise ValueError("Recorte inexistente")
         version, metadata = row
-        results = db.execute("SELECT territorio,indicador,unidade,valor FROM indicador "
-                             "WHERE versao=? ORDER BY territorio,indicador", (version,)).fetchall()
-    return version, json.loads(metadata), results
+        condition = "WHERE versao=?"
+        parameters = (version,)
+        if territory is not None:
+            condition += " AND territorio=?"
+            parameters += (territory,)
+        sql = ("SELECT territorio,indicador,unidade,valor FROM indicador "
+               f"{condition} ORDER BY territorio,indicador")
+        if limit is not None:
+            total = db.execute(f"SELECT COUNT(*) FROM indicador {condition}", parameters).fetchone()[0]
+            results = (db.execute(sql + " LIMIT ? OFFSET ?", (*parameters, limit, offset)).fetchall()
+                       if offset < total else [])
+        else:
+            results = db.execute(sql, parameters).fetchall()
+            total = len(results)
+    return version, json.loads(metadata), total, results
+
+
+def query(path, scope, version=None):
+    version, metadata, _, results = _query(path, scope, version)
+    return version, metadata, results
+
+
+def query_page(path, scope, version=None, territory=None, limit=100, offset=0):
+    if limit < 1 or offset < 0:
+        raise ValueError("Paginação inválida")
+    return _query(path, scope, version, territory, limit, offset)
 
 
 if __name__ == "__main__":

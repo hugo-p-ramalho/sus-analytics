@@ -39,3 +39,31 @@ class ApiTest(unittest.TestCase):
                 self.assertIsNone(response["indicadores"][0]["valor"])
                 self.assertEqual(response["estado_operacional"], "fonte_nao_validada")
                 self.assertEqual(client.get(route, params={"limite": 0}, headers=headers).status_code, 422)
+
+    def test_page_is_filtered_and_pinned_to_its_version(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "indicadores.db"
+            meta = {"natureza": "cadastro_municipal_historico"}
+            facts = [("3550308", "a", "linhas", 1), ("3550308", "b", "linhas", 2),
+                     ("3509502", "a", "linhas", 3)]
+            version = publish(path, "piloto", meta, facts)
+            with TestClient(create_app(path, key="teste")) as client:
+                headers = {"X-API-Key": "teste"}
+                route = "/v1/recortes/piloto"
+                params = {"territorio": "3550308", "limite": 1}
+                first = client.get(route, params=params, headers=headers).json()
+                self.assertEqual(first["total"], 2)
+                self.assertEqual(first["indicadores"][0]["indicador"], "a")
+                publish(path, "piloto", meta, [("3550308", "c", "linhas", 4)])
+                second = client.get(route, params=params | {"versao": version, "offset": 1},
+                                    headers=headers).json()
+                self.assertEqual(second["versao"], version)
+                self.assertEqual(second["total"], 2)
+                self.assertEqual([row["valor"] for row in second["indicadores"]], [2])
+                outside = client.get(route, params=params | {"versao": version, "offset": 2},
+                                     headers=headers).json()
+                self.assertEqual(outside["total"], 2)
+                self.assertEqual(outside["indicadores"], [])
+                huge_offset = client.get(route, params=params | {"versao": version, "offset": 2**63},
+                                         headers=headers).json()
+                self.assertEqual(huge_offset, outside)

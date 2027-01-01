@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Response, Security
 from fastapi.security import APIKeyHeader
 from fastapi.staticfiles import StaticFiles
 
-from warehouse import list_scopes, query
+from warehouse import list_scopes, query, query_page
 
 ROOT = Path(__file__).resolve().parent
 KEY = APIKeyHeader(name="X-API-Key", auto_error=False)
@@ -41,8 +41,10 @@ def create_app(path=None, key=None):
         if secret and not compare_digest((key or "").encode(), secret):
             raise HTTPException(401, "Chave ausente ou inválida")
 
-    def load(scope, version=None):
+    def load(scope, version=None, **page):
         try:
+            if page:
+                return query_page(path, scope, version, **page)
             return query(path, scope, version)
         except ValueError as exc:
             raise HTTPException(404, "Recorte ou versão inexistente") from exc
@@ -57,7 +59,8 @@ def create_app(path=None, key=None):
 
     @app.get("/health")
     def health():
-        available_scopes()
+        if not available_scopes():
+            raise HTTPException(503, "Banco sem recortes ativos")
         return {"status": "ok"}
 
     @app.get("/v1/recortes", dependencies=[Depends(authorize)])
@@ -69,14 +72,14 @@ def create_app(path=None, key=None):
                    territorio: str | None = None,
                    limite: Annotated[int, Query(ge=1, le=1000)] = 100,
                    offset: Annotated[int, Query(ge=0)] = 0):
-        version, metadata, rows = load(recorte, versao)
+        version, metadata, total, rows = load(recorte, versao, territory=territorio,
+                                               limit=limite, offset=offset)
         state = operational_status(metadata)
-        rows = [r for r in rows if territorio is None or r[0] == territorio]
         response.headers["Cache-Control"] = "no-store"
         return dict(versao=version, metadados=metadata, estado_operacional=state,
-                    total=len(rows), indicadores=[
+                    total=total, indicadores=[
                         dict(territorio=r[0], indicador=r[1], unidade=r[2], valor=r[3])
-                        for r in rows[offset:offset+limite]])
+                        for r in rows])
 
     @app.get("/v1/recortes/{recorte}/csv", dependencies=[Depends(authorize)])
     def download(recorte: str, versao: str | None = None):
