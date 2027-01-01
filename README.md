@@ -76,6 +76,14 @@ python warehouse.py --banco copias/indicadores.db exportar sp-dengue-2024 dengue
 
 O backup é verificado antes de aparecer no destino e exige um caminho novo. Para restaurar, aponte `SUS_DB` para a cópia, reinicie a API e confira a versão antes de reabrir o acesso.
 
+Se o banco estiver íntegro e a versão desejada ainda estiver no histórico, reative o recorte no banco original:
+
+```bash
+python warehouse.py --banco indicadores.db reativar sp-dengue-2024 HASH_DA_VERSAO
+```
+
+Use o hash registrado na API, no cabeçalho `X-SUS-Dataset-Version` da exportação CSV ou no retorno da importação anterior. O comando recusa hashes de outros recortes. Ele preserva todas as versões e os demais recortes. Consultas seguintes sem parâmetro `versao` veem a versão reativada, inclusive na API já em execução.
+
 ## Qualidade e escopo
 
 - **Validação da carga:** a vigilância exige 52 semanas únicas, chaves territoriais válidas e contagens inteiras não negativas. O total estadual só é publicado com cobertura de 645 municípios.

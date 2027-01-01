@@ -38,6 +38,11 @@ def encode(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False)
 
 
+def _set_active(db, scope, version):
+    db.execute("INSERT INTO ativo VALUES (?,?) ON CONFLICT(recorte) DO UPDATE "
+               "SET versao=excluded.versao", (scope, version))
+
+
 def publish(path, scope, metadata, facts):
     rows = sorted(facts)
     version = sha256(encode([scope, metadata, rows]).encode()).hexdigest()
@@ -50,8 +55,21 @@ def publish(path, scope, metadata, facts):
         if inserted:
             db.executemany("INSERT INTO indicador VALUES (?,?,?,?,?)",
                            ((version, *row) for row in rows))
-        db.execute("INSERT INTO ativo VALUES (?,?) ON CONFLICT(recorte) DO UPDATE "
-                   "SET versao=excluded.versao", (scope, version))
+        _set_active(db, scope, version)
+    return version
+
+
+def reactivate(path, scope, version):
+    """Restore an existing version without changing its data or other recortes."""
+    uri = path.resolve().as_uri() + "?mode=rw"
+    with closing(sqlite3.connect(uri, uri=True)) as db, db:
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("BEGIN IMMEDIATE")
+        found = db.execute("SELECT 1 FROM snapshot WHERE recorte=? AND versao=?",
+                           (scope, version)).fetchone()
+        if found is None:
+            raise ValueError("Recorte ou versão inexistente")
+        _set_active(db, scope, version)
     return version
 
 
@@ -175,6 +193,9 @@ if __name__ == "__main__":
     export.add_argument("saida", type=Path)
     copy = actions.add_parser("backup")
     copy.add_argument("saida", type=Path)
+    restore = actions.add_parser("reativar")
+    restore.add_argument("recorte")
+    restore.add_argument("versao")
     args = cli.parse_args()
     if args.action == "piloto":
         meta, rows = municipal(args.cadastro.read_bytes(), args.ibge.read_bytes())
@@ -190,6 +211,11 @@ if __name__ == "__main__":
         print(publish(args.banco, f"csv-{args.uf or 'br'}-{args.competencia}", meta, rows))
     elif args.action == "backup":
         backup(args.banco, args.saida)
+    elif args.action == "reativar":
+        try:
+            print(reactivate(args.banco, args.recorte, args.versao))
+        except (ValueError, sqlite3.Error) as exc:
+            cli.error(f"Não foi possível reativar: {exc}")
     else:
         version, _, rows = query(args.banco, args.recorte)
         with args.saida.open("x", encoding="utf-8", newline="") as output:

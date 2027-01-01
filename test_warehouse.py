@@ -3,10 +3,29 @@ from tempfile import TemporaryDirectory
 import sqlite3
 import unittest
 
-from warehouse import backup, publish, query
+from warehouse import backup, publish, query, reactivate
 
 
 class WarehouseTest(unittest.TestCase):
+    def test_reactivation_changes_only_the_selected_scope(self):
+        with TemporaryDirectory() as directory:
+            db = Path(directory) / "indicadores.db"
+            previous = publish(db, "piloto", {}, [("3550308", "registros", "linhas", 1)])
+            current = publish(db, "piloto", {}, [("3550308", "registros", "linhas", 2)])
+            other = publish(db, "outro", {}, [("3509502", "registros", "linhas", 3)])
+            for invalid in (other, "inexistente"):
+                with self.assertRaisesRegex(ValueError, "Recorte ou versão inexistente"):
+                    reactivate(db, "piloto", invalid)
+                self.assertEqual(query(db, "piloto")[0], current)
+            self.assertEqual(reactivate(db, "piloto", previous), previous)
+            self.assertEqual(query(db, "piloto")[2][0][-1], 1)
+            self.assertEqual(query(db, "piloto", current)[2][0][-1], 2)
+            self.assertEqual(query(db, "outro")[0], other)
+            missing = Path(directory) / "inexistente.db"
+            with self.assertRaises(sqlite3.OperationalError):
+                reactivate(missing, "piloto", previous)
+            self.assertFalse(missing.exists())
+
     def test_replay_and_rollback_keep_active(self):
         with TemporaryDirectory() as directory:
             db = Path(directory)/"indicadores.db"
